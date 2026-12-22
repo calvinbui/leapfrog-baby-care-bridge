@@ -1,0 +1,17 @@
+api:
+  listen: "127.0.0.1:@API_PORT@"
+
+rtsp:
+  listen: ":@RTSP_PORT@"
+  username: ${LEAPFROG_RTSP_USER_JSON}
+  password: ${LEAPFROG_RTSP_PASS_JSON}
+
+webrtc:
+  # Omitting this setting would enable the default WebRTC listener.
+  listen: ""
+
+log:
+  level: info
+  exec: "@EXEC_LOG_LEVEL@"
+
+# The entrypoint generates streams and registers preloads via the local API.

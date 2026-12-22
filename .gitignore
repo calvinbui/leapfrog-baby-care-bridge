@@ -1,0 +1,26 @@
+# Ignore everything by default
+*
+
+# --- Repo source files ---
+!README.md
+!.gitignore
+!LICENSE
+!.env.example
+
+# Bridge source + Docker setup
+!bridge/
+!bridge/leapfrog_native.c
+!bridge/dnsfix.c
+!bridge/docker/
+!bridge/docker/Dockerfile
+!bridge/docker/build-context.sh
+!bridge/docker/entrypoint.sh
+!bridge/docker/preload.sh
+!bridge/docker/leapfrog-bridge.sh
+!bridge/docker/dnsmasq.conf
+!bridge/docker/go2rtc.yaml
+
+# --- Never commit these ---
+# .env, LICENSE_KEY.txt — contain your real credentials
+# device_apk_libs/      — proprietary SDK libraries
+# bridge/docker/rootfs/ — local Android runtime
