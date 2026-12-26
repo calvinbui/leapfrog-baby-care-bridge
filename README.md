@@ -45,7 +45,6 @@ Settings apply to all cameras unless the name includes `<n>`.
 | `LEAPFROG_IOTC_CHANNEL` | `0` | Camera AV channel |
 | `LEAPFROG_DISABLE_AUDIO` | `0` | Set to `1` for video only |
 | `LEAPFROG_AUDIO_CODEC` | `alaw` | G.711 input codec: `alaw` or `mulaw` |
-| `LEAPFROG_VIDEO_FPS` | `15` | Frame rate used for video timestamps |
 | `LEAPFROG_DURATION` | `0` | Session length in seconds; `0` streams continuously |
 | `LEAPFROG_RTSP_PORT` | `8554` | RTSP listening port |
 | `LEAPFROG_API_PORT` | `1984` | Local API and web UI port |

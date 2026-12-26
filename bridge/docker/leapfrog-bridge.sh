@@ -11,7 +11,6 @@ BRIDGE=/data/local/tmp/leapfrog_native
 camera=${1:?missing camera number}
 [[ $camera =~ ^[1-9][0-9]*$ ]] || exit 2
 DISABLE_AUDIO=${LEAPFROG_DISABLE_AUDIO:-0}
-VIDEO_FPS=${LEAPFROG_VIDEO_FPS:-15} # camera defaults to HD@15fps
 
 # The native process resolves the license path inside the chroot.
 LICENSE_FILE=${LEAPFROG_LICENSE_KEY_FILE:-/data/local/tmp/LICENSE_KEY.txt}
@@ -64,24 +63,23 @@ AUDIO_CODEC=${LEAPFROG_AUDIO_CODEC:-alaw}
 # warning). -cutoff 4000 tells the encoder to focus its bit budget on
 # the actual signal bandwidth (Nyquist = 4 kHz at 8 kHz sample rate).
 #
-# Timestamp strategy: both streams use frame-count-based PTS starting from 0.
-# +genpts on video copies DTS (generated from -r) to PTS so go2rtc gets a
-# real PTS on every video packet. Audio uses alaw demuxer sample-count PTS.
-# Both grow at 90000 ticks/s in the 90kHz MPEG-TS clock — no divergence.
-# DO NOT add -use_wallclock_as_timestamps to audio: it stamps with Unix epoch
-# (>>10^12 ticks) while video PTS starts at 0, causing massive A/V desync
-# that makes go2rtc buffer the stream indefinitely, producing slow-motion.
+# Timestamp strategy: stamp both inputs with their arrival time. The raw H.264
+# has no timing, and the camera was measured at 10 fps rather than its nominal
+# 15. A wrong rate drifts from real time and breaks recorders' timelines.
+# Use wallclock timestamps on both inputs or neither. -copyts keeps them on the
+# same clock and aresample absorbs jitter and gaps in the audio.
 ffmpeg -nostdin -hide_banner -loglevel warning \
-    -flags +low_delay \
+    -copyts -flags +low_delay \
     -analyzeduration 200000 -probesize 32k \
     -thread_queue_size 512 \
-    -fflags +nobuffer+genpts \
-    -r "$VIDEO_FPS" -f h264 -i "$ROOTFS$pipe_base.video" \
+    -use_wallclock_as_timestamps 1 -fflags +nobuffer \
+    -f h264 -i "$ROOTFS$pipe_base.video" \
     -thread_queue_size 512 \
-    -fflags +nobuffer \
+    -use_wallclock_as_timestamps 1 -fflags +nobuffer \
     -f "$AUDIO_CODEC" -ar 8000 -ac 1 -i "$ROOTFS$pipe_base.audio" \
     -map 0:v:0 -map 1:a:0 \
     -c:v copy \
+    -af aresample=async=1000 \
     -c:a aac -b:a 48k -ar 8000 -ac 1 -cutoff 4000 \
     -max_delay 0 -flush_packets 1 \
     -f mpegts -muxdelay 0 -muxpreload 0 \
