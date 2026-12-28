@@ -1,0 +1,11 @@
+line-length = 110
+target-version = "py314"
+src = [".", "bridge"]
+
+[per-file-target-version]
+# The bridge image runs Debian 12's Python.
+"bridge/*.py" = "py311"
+
+[lint]
+# Home Assistant declares these entity attributes as instance variables.
+extend-ignore = ["RUF012"]

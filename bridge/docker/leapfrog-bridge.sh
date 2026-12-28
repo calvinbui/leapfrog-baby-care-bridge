@@ -58,10 +58,10 @@ bridge_pid=$!
 # Transcode 8 kHz mono G.711 (A-law by default) to AAC for MPEG-TS.
 AUDIO_CODEC=${LEAPFROG_AUDIO_CODEC:-alaw}
 
-# Audio encoder: -b:a 48k is the practical ceiling for AAC LC at 8 kHz
-# mono (above that the codec clamps with a "Too many bits per frame"
-# warning). -cutoff 4000 tells the encoder to focus its bit budget on
-# the actual signal bandwidth (Nyquist = 4 kHz at 8 kHz sample rate).
+# Audio encoder: ffmpeg holds each picture until the audio beside it is
+# encoded. An AAC frame is 1024 samples, so encoding at 48 kHz rather than the
+# camera's 8 kHz cuts that wait by about half a second. -cutoff 4000 keeps the
+# bit budget on the actual signal bandwidth (Nyquist = 4 kHz at 8 kHz).
 #
 # Timestamp strategy: stamp both inputs with their arrival time. The raw H.264
 # has no timing, and the camera was measured at 10 fps rather than its nominal
@@ -80,7 +80,7 @@ ffmpeg -nostdin -hide_banner -loglevel warning \
     -map 0:v:0 -map 1:a:0 \
     -c:v copy \
     -af aresample=async=1000 \
-    -c:a aac -b:a 48k -ar 8000 -ac 1 -cutoff 4000 \
+    -c:a aac -b:a 48k -ar 48000 -ac 1 -cutoff 4000 \
     -max_delay 0 -flush_packets 1 \
     -f mpegts -muxdelay 0 -muxpreload 0 \
     -mpegts_flags +resend_headers \

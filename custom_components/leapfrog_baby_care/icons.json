@@ -1,0 +1,38 @@
+{
+  "entity": {
+    "light": {
+      "night_light": {
+        "default": "mdi:lightbulb-night"
+      }
+    },
+    "media_player": {
+      "sounds": {
+        "default": "mdi:music-note"
+      }
+    },
+    "select": {
+      "night_vision": {
+        "default": "mdi:weather-night"
+      },
+      "sound_timer": {
+        "default": "mdi:timer-music"
+      },
+      "night_light_timer": {
+        "default": "mdi:timer-outline"
+      }
+    },
+    "switch": {
+      "parking": {
+        "default": "mdi:cctv-off"
+      },
+      "night_light_auto_brightness": {
+        "default": "mdi:brightness-auto"
+      }
+    }
+  },
+  "services": {
+    "ptz": {
+      "service": "mdi:pan"
+    }
+  }
+}

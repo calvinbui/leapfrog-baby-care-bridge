@@ -6,14 +6,15 @@ set -euo pipefail
 ROOTFS=/chroot
 api_port=${LEAPFROG_API_PORT-1984}
 rtsp_port=${LEAPFROG_RTSP_PORT-8554}
-for port in "$api_port" "$rtsp_port"; do
+control_port=${LEAPFROG_CONTROL_PORT-8555}
+for port in "$api_port" "$rtsp_port" "$control_port"; do
     if [[ ! $port =~ ^[1-9][0-9]{0,4}$ ]] || (( port > 65535 )); then
-        echo "[entrypoint] ERROR: LEAPFROG_API_PORT and LEAPFROG_RTSP_PORT must be decimal ports from 1 to 65535 without leading zeros" >&2
+        echo "[entrypoint] ERROR: LEAPFROG_API_PORT, LEAPFROG_RTSP_PORT and LEAPFROG_CONTROL_PORT must be decimal ports from 1 to 65535 without leading zeros" >&2
         exit 2
     fi
 done
-if [[ $api_port == "$rtsp_port" ]]; then
-    echo "[entrypoint] ERROR: LEAPFROG_API_PORT and LEAPFROG_RTSP_PORT must differ" >&2
+if [[ $api_port == "$rtsp_port" || $control_port == "$api_port" || $control_port == "$rtsp_port" ]]; then
+    echo "[entrypoint] ERROR: LEAPFROG_API_PORT, LEAPFROG_RTSP_PORT and LEAPFROG_CONTROL_PORT must differ" >&2
     exit 2
 fi
 
@@ -45,6 +46,25 @@ pipe_root="$ROOTFS/data/local/tmp/leapfrog-pipes"
 rm -rf -- "$pipe_root"
 mkdir -m 700 "$pipe_root"
 
+# ONVIF lets recorders move cameras, so it always needs a login.
+declare -A used_ports=([$api_port]=1 [$rtsp_port]=1 [$control_port]=1)
+onvif=0
+for var in "${!LEAPFROG_@}"; do
+    [[ $var =~ ^LEAPFROG_[1-9][0-9]*_ONVIF_PORT$ && -n ${!var} ]] || continue
+    port=${!var}
+    if [[ ! $port =~ ^[1-9][0-9]{0,4}$ ]] || (( port > 65535 )) || [[ -v 'used_ports[$port]' ]]; then
+        echo "[entrypoint] ERROR: $var must be an unused decimal port from 1 to 65535" >&2
+        exit 2
+    fi
+    used_ports[$port]=1
+    onvif=1
+done
+if (( onvif )) && [[ -z ${LEAPFROG_ONVIF_USERNAME:-${LEAPFROG_RTSP_USERNAME:-}} ||
+                     -z ${LEAPFROG_ONVIF_PASSWORD:-${LEAPFROG_RTSP_PASSWORD:-}} ]]; then
+    echo "[entrypoint] ERROR: ONVIF needs LEAPFROG_ONVIF_USERNAME and LEAPFROG_ONVIF_PASSWORD" >&2
+    exit 2
+fi
+
 echo "[entrypoint] bind-mounting /proc /sys /dev into ${ROOTFS}/"
 for d in proc sys dev; do
     if ! mountpoint -q "${ROOTFS}/${d}"; then
@@ -65,6 +85,7 @@ fi
 # go2rtc exec sources share an environment. Each wrapper references its
 # camera's environment variables at runtime, keeping values out of the file.
 CAMERAS=()
+CAMERA_NUMBERS=()
 STREAM_LINES=()
 
 register_camera() {
@@ -103,6 +124,7 @@ EOF
     echo "[entrypoint] camera ${n} fully configured -> registering leapfrog_${n}"
 
     CAMERAS+=("leapfrog_${n}")
+    CAMERA_NUMBERS+=("$n")
     # SIGTERM (15) lets the bridge close its session and the wrapper
     # reap its children. The entrypoint owns the per-camera FIFOs.
     STREAM_LINES+=("  leapfrog_${n}:" \
@@ -113,8 +135,8 @@ EOF
 # warning. Only positive decimal camera numbers enter paths and YAML keys.
 declare -A seen=()
 for var in "${!LEAPFROG_@}"; do
-    [[ $var == LEAPFROG_RTSP_PASSWORD ]] && continue
-    if [[ $var =~ ^LEAPFROG_([^_]*)_(UID|PASSWORD|CONNECT_TOKEN|CAMERA_IP|INIT_WAIT_MS)$ ]]; then
+    [[ $var == LEAPFROG_RTSP_PASSWORD || $var == LEAPFROG_ONVIF_PASSWORD ]] && continue
+    if [[ $var =~ ^LEAPFROG_([^_]*)_(UID|PASSWORD|CONNECT_TOKEN|CAMERA_IP|INIT_WAIT_MS|ONVIF_PORT)$ ]]; then
         n=${BASH_REMATCH[1]}
         if [[ ! $n =~ ^[1-9][0-9]*$ ]]; then
             echo "[entrypoint] WARNING: ignoring $var; use a positive camera number without leading zeros" >&2
@@ -203,6 +225,18 @@ for camera in "${CAMERAS[@]}"; do
     setsid /usr/local/bin/preload.sh "$camera" "$api_port" &
     preload_workers[$!]=1
 done
+
+# The control API and ONVIF are optional and must never take the video down.
+# shellcheck disable=SC2016 # Expanded by the inner shell.
+if [[ -n ${LEAPFROG_CONTROL_TOKEN:-} ]] || (( onvif )); then
+    echo "[entrypoint] starting camera controls"
+    setsid bash -c 'while true; do
+        python3 -u /usr/local/lib/leapfrog/leapfrog_control.py "$@" || true
+        echo "[entrypoint] camera controls exited; restarting in 10s" >&2
+        sleep 10
+    done' control "${CAMERA_NUMBERS[@]}" &
+    preload_workers[$!]=1
+fi
 
 wait -n "$dns_pid" "$go2rtc_pid" || true
 echo "[entrypoint] ERROR: dnsmasq or go2rtc exited unexpectedly" >&2

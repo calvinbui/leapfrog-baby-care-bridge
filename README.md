@@ -1,7 +1,7 @@
 # LeapFrog Baby Care RTSP bridge
 
 Stream H.264 video and AAC audio from one or more LeapFrog LF925HD cameras
-over RTSP. The bridge targets the SDK libraries of LeapFrog Baby Care
+over RTSP, and control them from Home Assistant. The bridge targets the SDK libraries of LeapFrog Baby Care
 **1.3.1** (`com.leapfrog.babycare.app`).
 
 The [native bridge](bridge/leapfrog_native.c) discovers each camera on the
@@ -48,10 +48,111 @@ Settings apply to all cameras unless the name includes `<n>`.
 | `LEAPFROG_DURATION` | `0` | Session length in seconds; `0` streams continuously |
 | `LEAPFROG_RTSP_PORT` | `8554` | RTSP listening port |
 | `LEAPFROG_API_PORT` | `1984` | Local API and web UI port |
+| `LEAPFROG_CONTROL_TOKEN` | Unset | Enable [camera controls](#camera-controls) and require this token |
+| `LEAPFROG_CONTROL_PORT` | `8555` | Camera control port |
+| `LEAPFROG_<n>_ONVIF_PORT` | Unset | Offer this camera over [ONVIF](#onvif) on this port |
+| `LEAPFROG_ONVIF_USERNAME`, `LEAPFROG_ONVIF_PASSWORD` | RTSP login | ONVIF login, required with an ONVIF port |
 | `LEAPFROG_EXEC_LOG_LEVEL` | `warn` | Set to `trace` to see native bridge logs |
 | `LEAPFROG_AUTH_ACK_VAL` | `1` | Startup acknowledgement value |
 | `LEAPFROG_DRAIN_IOCTL_SEC` | `0` | Seconds to log control messages before starting video |
 | `LEAPFROG_AUDIO_PROBE_SEC` | `0` | Enable extra audio logging when positive; sets the probe duration in seconds in video-only mode |
+
+## Camera controls
+
+Set `LEAPFROG_CONTROL_TOKEN` to a long random string, such as the output of
+`openssl rand -hex 32`, to start the control API. It opens a second session to
+each camera, separate from the video. The API is unencrypted, so keep it on a
+trusted network.
+
+### Home Assistant
+
+Add this repository to HACS as a custom integration, or copy
+`custom_components/leapfrog_baby_care` into your configuration. Restart Home
+Assistant, add **LeapFrog Baby Care** and enter the bridge's host, port and
+control token. Each camera gets:
+
+| Entity | Controls |
+|---|---|
+| Camera | Live video and sound |
+| Night light | On/off, colour, brightness and the rainbow, sun and ocean effects |
+| Night light auto brightness | Let the camera set the brightness |
+| Night light timer, Sound timer | Non-stop, 15, 30 or 60 minutes |
+| Sounds | Play melodies and soothing sounds, stop, volume (five steps) |
+| Night vision | Colour or black and white |
+| Parking mode | Turn the camera and microphone off |
+
+Video stops while a camera is parked.
+
+The `leapfrog_baby_care.ptz` action pans and tilts a camera. For arrows on top of
+the video that move while you hold them, use the
+[WebRTC Camera card](https://github.com/AlexxIT/WebRTC):
+
+```yaml
+type: custom:webrtc-camera
+entity: camera.leapfrog_camera_1
+ptz:
+  service: leapfrog_baby_care.ptz
+  data_start_left: {entity_id: camera.leapfrog_camera_1, direction: left, hold: true}
+  data_start_right: {entity_id: camera.leapfrog_camera_1, direction: right, hold: true}
+  data_start_up: {entity_id: camera.leapfrog_camera_1, direction: up, hold: true}
+  data_start_down: {entity_id: camera.leapfrog_camera_1, direction: down, hold: true}
+  data_end_left: &stop {entity_id: camera.leapfrog_camera_1, direction: stop}
+  data_end_right: *stop
+  data_end_up: *stop
+  data_end_down: *stop
+```
+
+A held move ends by itself after 10 seconds.
+
+The card uses MSE for this camera's AAC audio, which adds about a second of delay.
+To use WebRTC with sound, add an Opus track in the card's go2rtc and point the
+card at that stream with `url: nursery` and `mode: webrtc,mse`:
+
+```yaml
+streams:
+  nursery:
+    - rtsp://<host>:8554/leapfrog_1
+    - ffmpeg:nursery#audio=opus
+```
+
+### API
+
+Send the token as `Authorization: Bearer <token>`.
+
+- `GET /api/cameras` returns every camera, its state and its RTSP stream,
+  including the RTSP login if one is set.
+- `GET /api/ws` is a WebSocket that sends every camera, then each change.
+- `POST /api/cameras/<n>/<command>` runs a command with JSON arguments, for
+  example `volume` with `{"level": 3}`. The commands are listed in
+  [leapfrog_control.py](bridge/leapfrog_control.py).
+
+## ONVIF
+
+ONVIF lets video recorders add a camera, view it with sound and move it. Give the
+camera a port and set a login:
+
+```sh
+LEAPFROG_1_ONVIF_PORT=80
+LEAPFROG_ONVIF_USERNAME=recorder
+LEAPFROG_ONVIF_PASSWORD=YOUR_ONVIF_PASSWORD_HERE
+```
+
+Recorders on the same network should find it by themselves. From another network,
+add it by the bridge's address. The control API doesn't need to be on. If RTSP has
+a login, use the same one here because recorders use it for both. ONVIF is
+unencrypted, so keep it on a trusted network.
+
+It offers one stream, snapshots and continuous pan and tilt. The camera moves in one
+direction at a time at one speed. There are no presets, zoom or motion events.
+
+It has been tested with Home Assistant's ONVIF integration and UniFi Protect 7.4.
+In Protect, use **Advanced Adoption** with the bridge's address if the camera isn't
+listed, then move it with the arrow keys in its live view. Return Home and zoom do
+nothing.
+
+Recorders may tell cameras apart by address. To give each one its own, run one
+container per camera on a network that gives containers their own addresses, and
+pass the MAC address that the bridge logs at startup to `--mac-address`.
 
 ## Build and run
 
@@ -75,6 +176,15 @@ podman run -d --name leapfrog-bridge --platform linux/arm64 \
 
 Keep `.env` private. The built image contains proprietary libraries and
 shouldn't be redistributed.
+
+## Tests
+
+The tests run the integration against the control API and a simulated camera.
+
+```sh
+pip install -r requirements_test.txt
+pytest
+```
 
 ## Credits
 

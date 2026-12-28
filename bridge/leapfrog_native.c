@@ -10,6 +10,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -294,7 +295,14 @@ static int decrypt_frame(crypto_ctx_t *cc, const uint8_t *frame, int frame_len,
  * LEAPFROG_AUDIO_FIFO carries G.711 to ffmpeg. The wrapper selects the
  * input codec (8 kHz mono A-law by default). LEAPFROG_AUDIO_PROBE_SEC
  * enables timed audio diagnostics without a FIFO.
+ *
+ * The camera mutes itself for about a second while its motor runs. ffmpeg
+ * holds video back until audio arrives, so gaps are filled with silence.
  */
+#define AUDIO_FRAME_BYTES 320
+#define AUDIO_FRAME_MS 40
+#define AUDIO_MAX_GAP_MS 100
+
 typedef struct {
   int av;
   av_recv_audio_fn recv_audio;
@@ -315,6 +323,10 @@ static void *audio_thread_fn(void *arg) {
   unsigned int dropped = 0;
   int last_codec = -1, last_size = -1;
   time_t start = time(NULL);
+  const char *codec_name = getenv("LEAPFROG_AUDIO_CODEC");
+  uint8_t silence[AUDIO_FRAME_BYTES];
+  memset(silence, codec_name && strcmp(codec_name, "mulaw") == 0 ? 0xFF : 0xD5,
+         sizeof(silence));
   /* ffmpeg opens video first. Never block shutdown waiting for its reader. */
   int fd = -1;
   if (ctx->out_path) {
@@ -331,6 +343,7 @@ static void *audio_thread_fn(void *arg) {
       usleep(20000);
     }
   }
+  int64_t covered_ms = monotonic_ms(); /* audio is written up to here */
   while (!atomic_load(&stopping) &&
          (ctx->duration_sec == 0 || time(NULL) - start < ctx->duration_sec)) {
     int rc = ctx->recv_audio(ctx->av, abuf, sizeof(abuf), ainfo, sizeof(ainfo),
@@ -341,6 +354,12 @@ static void *audio_thread_fn(void *arg) {
         last_err = rc;
       }
       errs++;
+      /* A full or closed FIFO shows up on the next real frame. */
+      while (fd >= 0 && monotonic_ms() - covered_ms > AUDIO_MAX_GAP_MS) {
+        if (write(fd, silence, sizeof(silence)) < 0)
+          break;
+        covered_ms += AUDIO_FRAME_MS;
+      }
       usleep(20 * 1000);
       continue;
     }
@@ -364,6 +383,7 @@ static void *audio_thread_fn(void *arg) {
       } while (n < 0 && errno == EINTR && !atomic_load(&stopping));
       if (n == pt_len) {
         written++;
+        covered_ms = monotonic_ms();
       } else if (n < 0 && errno == EAGAIN) {
         dropped++;
         if (dropped == 1 || dropped % 100 == 0)
@@ -387,6 +407,89 @@ static void *audio_thread_fn(void *arg) {
   if (fd >= 0)
     close(fd);
   return NULL;
+}
+
+/* ---- control mode ----
+ *
+ * LEAPFROG_CONTROL=1 opens a session without media and relays IOCtrls for
+ * leapfrog_control.py. Both directions use one "<type> <payload>" line per
+ * message, in hex. "ready" marks the end of the handshake.
+ */
+#define AV_ER_TIMEOUT (-20011)
+#define AV_ER_DATA_NOREADY (-20012)
+
+static int send_control_line(int av, av_send_ioctl_fn send_ioctl,
+                             const char *line) {
+  char payload[512];
+  int len = 0, used = 0;
+  unsigned type, byte;
+  if (sscanf(line, "%x%n", &type, &used) != 1)
+    return -1;
+  line += used;
+  while (*line == ' ')
+    line++;
+  while (len < (int)sizeof(payload) && sscanf(line, "%2x%n", &byte, &used) == 1) {
+    payload[len++] = (char)byte;
+    line += used;
+  }
+  if (*line)
+    return -1;
+  return send_ioctl(av, type, payload, len);
+}
+
+static int control_loop(int av, av_send_ioctl_fn send_ioctl,
+                        av_recv_ioctl_fn recv_ioctl) {
+  char line[1100];
+  size_t used = 0;
+  char payload[2048];
+  struct pollfd input = {.fd = STDIN_FILENO, .events = POLLIN};
+
+  puts("ready");
+  fflush(stdout);
+  while (!atomic_load(&stopping)) {
+    if (poll(&input, 1, 0) > 0) {
+      ssize_t n = read(STDIN_FILENO, line + used, sizeof(line) - 1 - used);
+      if (n == 0)
+        return EXIT_SUCCESS;
+      if (n < 0 && errno != EINTR)
+        return EXIT_FAILURE;
+      if (n > 0)
+        used += (size_t)n;
+      line[used] = '\0';
+      char *start = line, *end;
+      while ((end = strchr(start, '\n'))) {
+        *end = '\0';
+        int rc = send_control_line(av, send_ioctl, start);
+        if (rc < 0) {
+          LOG("control send failed (rc=%d)", rc);
+          return EXIT_FAILURE;
+        }
+        start = end + 1;
+      }
+      used = strlen(start);
+      memmove(line, start, used + 1);
+      if (used == sizeof(line) - 1) {
+        LOG("control line too long");
+        return EXIT_FAILURE;
+      }
+    }
+
+    uint32_t type = 0;
+    int n = recv_ioctl(av, &type, payload, sizeof(payload), 50);
+    if (n == AV_ER_TIMEOUT || n == AV_ER_DATA_NOREADY)
+      continue;
+    if (n < 0) {
+      LOG("control session lost (rc=%d)", n);
+      return EXIT_FAILURE;
+    }
+    printf("%x ", type);
+    for (int i = 0; i < n; i++)
+      printf("%02x", (unsigned char)payload[i]);
+    putchar('\n');
+    if (fflush(stdout))
+      return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
 }
 
 int main(void) {
@@ -731,6 +834,10 @@ int main(void) {
     rc = send_ioctl(av, 0x7be, buf_7be, 8);
     LOG("avSendIOCtrl(0x7be, 8B) = %d", rc);
     usleep(30 * 1000);
+
+    const char *control = getenv("LEAPFROG_CONTROL");
+    if (control && strcmp(control, "1") == 0)
+      return control_loop(av, send_ioctl, recv_ioctl);
 
     struct {
       uint32_t code;

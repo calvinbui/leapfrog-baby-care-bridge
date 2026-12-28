@@ -11,6 +11,9 @@
 !bridge/
 !bridge/leapfrog_native.c
 !bridge/dnsfix.c
+!bridge/leapfrog_control.py
+!bridge/leapfrog_onvif.py
+!bridge/leapfrog_protocol.py
 !bridge/docker/
 !bridge/docker/Dockerfile
 !bridge/docker/build-context.sh
@@ -19,6 +22,18 @@
 !bridge/docker/leapfrog-bridge.sh
 !bridge/docker/dnsmasq.conf
 !bridge/docker/go2rtc.yaml
+
+# Home Assistant integration
+!hacs.json
+!custom_components/
+!custom_components/leapfrog_baby_care/
+!custom_components/leapfrog_baby_care/**
+!tests/
+!tests/*.py
+!pytest.ini
+!ruff.toml
+!requirements_test.txt
+__pycache__/
 
 # --- Never commit these ---
 # .env, LICENSE_KEY.txt — contain your real credentials

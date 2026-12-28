@@ -52,7 +52,8 @@ mkdir -p rootfs/data/local/tmp
 for lib in "${sdk_libs[@]}"; do
     cp "$DEVICE_APK_LIBS/$lib" rootfs/data/local/tmp/
 done
-cp "$REPO/bridge/leapfrog_native.c" "$REPO/bridge/dnsfix.c" .
+cp "$REPO/bridge/leapfrog_native.c" "$REPO/bridge/dnsfix.c" \
+    "$REPO/bridge/leapfrog_control.py" "$REPO/bridge/leapfrog_onvif.py" "$REPO/bridge/leapfrog_protocol.py" .
 
 # Resolve Android linker symlinks relative to the chroot before image assembly.
 echo "[build-context] resolving dangling symlinks under /system/"

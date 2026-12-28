@@ -1,0 +1,142 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Connect to the LeapFrog Baby Care bridge.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Control token"
+        },
+        "data_description": {
+          "token": "The bridge's LEAPFROG_CONTROL_TOKEN."
+        }
+      },
+      "reconfigure": {
+        "description": "Change the bridge's address or token.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Control token"
+        },
+        "data_description": {
+          "token": "The bridge's LEAPFROG_CONTROL_TOKEN."
+        }
+      },
+      "reauth_confirm": {
+        "description": "The bridge rejected the control token.",
+        "data": {
+          "token": "Control token"
+        },
+        "data_description": {
+          "token": "The bridge's LEAPFROG_CONTROL_TOKEN."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication"
+    },
+    "abort": {
+      "already_configured": "Device is already configured",
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "Re-configuration was successful"
+    }
+  },
+  "device": {
+    "camera": {
+      "name": "LeapFrog camera {number}"
+    }
+  },
+  "entity": {
+    "light": {
+      "night_light": {
+        "name": "Night light",
+        "state_attributes": {
+          "effect": {
+            "state": {
+              "rainbow": "Rainbow",
+              "sun": "Sun",
+              "ocean": "Ocean"
+            }
+          }
+        }
+      }
+    },
+    "media_player": {
+      "sounds": {
+        "name": "Sounds"
+      }
+    },
+    "select": {
+      "night_vision": {
+        "name": "Night vision",
+        "state": {
+          "color": "Color",
+          "black_white": "Black and white"
+        }
+      },
+      "sound_timer": {
+        "name": "Sound timer",
+        "state": {
+          "non_stop": "Non-stop",
+          "15_minutes": "15 minutes",
+          "30_minutes": "30 minutes",
+          "60_minutes": "60 minutes"
+        }
+      },
+      "night_light_timer": {
+        "name": "Night light timer",
+        "state": {
+          "non_stop": "Non-stop",
+          "15_minutes": "15 minutes",
+          "30_minutes": "30 minutes",
+          "60_minutes": "60 minutes"
+        }
+      }
+    },
+    "switch": {
+      "parking": {
+        "name": "Parking mode"
+      },
+      "night_light_auto_brightness": {
+        "name": "Night light auto brightness"
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "The camera command failed: {error}"
+    },
+    "invalid_auth": {
+      "message": "The bridge rejected the control token"
+    }
+  },
+  "selector": {
+    "ptz_direction": {
+      "options": {
+        "left": "Left",
+        "right": "Right",
+        "up": "Up",
+        "down": "Down",
+        "stop": "Stop"
+      }
+    }
+  },
+  "services": {
+    "ptz": {
+      "name": "Pan and tilt",
+      "description": "Moves a LeapFrog camera.",
+      "fields": {
+        "direction": {
+          "name": "Direction",
+          "description": "Where to move, or stop to end a held move."
+        },
+        "hold": {
+          "name": "Hold",
+          "description": "Keep moving until stopped, for up to 10 seconds. Otherwise the camera moves one step."
+        }
+      }
+    }
+  }
+}
