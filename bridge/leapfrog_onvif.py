@@ -111,7 +111,14 @@ class Device:
     """One camera's ONVIF services."""
 
     def __init__(
-        self, camera: Camera, uid: str, port: int, username: str, password: str, serial: str = ""
+        self,
+        camera: Camera,
+        uid: str,
+        port: int,
+        username: str,
+        password: str,
+        serial: str = "",
+        stream_uri: str = "",
     ) -> None:
         # Recorders tell cameras apart by MAC address or serial number, so derive lasting ones.
         digest = hashlib.sha256(uid.encode()).digest()
@@ -121,6 +128,7 @@ class Device:
         self.port = port
         self.name = f"LeapFrog camera {camera.number}"
         self._camera = camera
+        self._stream = stream_uri
         self._username = username
         self._password = password
         # Only logged-in clients are told this path.
@@ -357,6 +365,8 @@ class Device:
         )
 
     async def _stream_uri(self, request: web.Request, _action: ElementTree.Element) -> str:
+        if self._stream:
+            return self._media_uri(self._stream)
         stream = self._camera.as_dict()["stream"]
         host = re.sub(r":\d+$", "", request.host)
         return self._media_uri(f"rtsp://{host}:{stream['port']}/{stream['name']}")

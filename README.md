@@ -52,6 +52,7 @@ Settings apply to all cameras unless the name includes `<n>`.
 | `LEAPFROG_CONTROL_PORT` | `8555` | Camera control port |
 | `LEAPFROG_<n>_ONVIF_PORT` | Unset | Offer this camera over [ONVIF](#onvif) on this port |
 | `LEAPFROG_<n>_ONVIF_SERIAL` | Derived from the UID | Serial number to report over ONVIF |
+| `LEAPFROG_<n>_ONVIF_STREAM_URI` | This bridge's stream | RTSP address to give recorders instead, such as a restream with an overlay |
 | `LEAPFROG_ONVIF_USERNAME`, `LEAPFROG_ONVIF_PASSWORD` | RTSP login | ONVIF login, required with an ONVIF port |
 | `LEAPFROG_EXEC_LOG_LEVEL` | `warn` | Set to `trace` to see native bridge logs |
 | `LEAPFROG_AUTH_ACK_VAL` | `1` | Startup acknowledgement value |
@@ -152,11 +153,12 @@ listed, then move it with the arrow keys in its live view. Return Home and zoom 
 nothing.
 
 Protect treats a hostname as one camera, so give the bridge a hostname per camera
-and add each as `<hostname>:<port>`. It identifies a camera by the bridge's MAC
-address or, if another camera already has that, by the serial number. To replace a
-camera that Protect already identifies by serial number and keep its recordings, set
-`LEAPFROG_<n>_ONVIF_SERIAL` to the old camera's serial number, archive its recordings
-when removing it, then add the new one.
+and add each as `<hostname>:<port>`. It identifies a camera by the first of these that
+no other camera has: the bridge's own MAC address, the MAC address reported over
+ONVIF, then the serial number. Removing a camera with its recordings archived and
+adding it with the same identity brings the recordings back. To take over from a
+camera that Protect identified by serial number, set `LEAPFROG_<n>_ONVIF_SERIAL` to
+the old camera's serial number.
 
 ## Build and run
 

@@ -504,6 +504,7 @@ def onvif_devices(server: Server) -> list[onvif.Device]:
             username,
             password,
             os.environ.get(f"LEAPFROG_{number}_ONVIF_SERIAL", ""),
+            os.environ.get(f"LEAPFROG_{number}_ONVIF_STREAM_URI", ""),
         )
         for number, camera in server.cameras.items()
         if (port := os.environ.get(f"LEAPFROG_{number}_ONVIF_PORT"))
