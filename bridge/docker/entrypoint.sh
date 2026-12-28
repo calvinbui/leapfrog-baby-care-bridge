@@ -136,7 +136,7 @@ EOF
 declare -A seen=()
 for var in "${!LEAPFROG_@}"; do
     [[ $var == LEAPFROG_RTSP_PASSWORD || $var == LEAPFROG_ONVIF_PASSWORD ]] && continue
-    if [[ $var =~ ^LEAPFROG_([^_]*)_(UID|PASSWORD|CONNECT_TOKEN|CAMERA_IP|INIT_WAIT_MS|ONVIF_PORT)$ ]]; then
+    if [[ $var =~ ^LEAPFROG_([^_]*)_(UID|PASSWORD|CONNECT_TOKEN|CAMERA_IP|INIT_WAIT_MS|ONVIF_PORT|ONVIF_SERIAL)$ ]]; then
         n=${BASH_REMATCH[1]}
         if [[ ! $n =~ ^[1-9][0-9]*$ ]]; then
             echo "[entrypoint] WARNING: ignoring $var; use a positive camera number without leading zeros" >&2

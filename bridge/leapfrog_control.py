@@ -497,7 +497,14 @@ def onvif_devices(server: Server) -> list[onvif.Device]:
     username = os.environ.get("LEAPFROG_ONVIF_USERNAME") or os.environ.get("LEAPFROG_RTSP_USERNAME", "")
     password = os.environ.get("LEAPFROG_ONVIF_PASSWORD") or os.environ.get("LEAPFROG_RTSP_PASSWORD", "")
     return [
-        onvif.Device(camera, os.environ[f"LEAPFROG_{number}_UID"], int(port), username, password)
+        onvif.Device(
+            camera,
+            os.environ[f"LEAPFROG_{number}_UID"],
+            int(port),
+            username,
+            password,
+            os.environ.get(f"LEAPFROG_{number}_ONVIF_SERIAL", ""),
+        )
         for number, camera in server.cameras.items()
         if (port := os.environ.get(f"LEAPFROG_{number}_ONVIF_PORT"))
     ]

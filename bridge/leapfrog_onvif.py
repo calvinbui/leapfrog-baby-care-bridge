@@ -110,10 +110,13 @@ class Fault(Exception):
 class Device:
     """One camera's ONVIF services."""
 
-    def __init__(self, camera: Camera, uid: str, port: int, username: str, password: str) -> None:
-        # Recorders tell cameras apart by MAC address, so derive a lasting one.
+    def __init__(
+        self, camera: Camera, uid: str, port: int, username: str, password: str, serial: str = ""
+    ) -> None:
+        # Recorders tell cameras apart by MAC address or serial number, so derive lasting ones.
         digest = hashlib.sha256(uid.encode()).digest()
         self.mac = bytes((digest[0] & 0xFC | 0x02, *digest[1:6])).hex(":").upper()
+        self.serial = serial or self.mac.replace(":", "")
         self.uuid = uuid.UUID(bytes=digest[:16], version=4)
         self.port = port
         self.name = f"LeapFrog camera {camera.number}"
@@ -314,7 +317,7 @@ class Device:
         return (
             "<tds:Manufacturer>LeapFrog</tds:Manufacturer><tds:Model>LF925HD</tds:Model>"
             "<tds:FirmwareVersion>1.0.0</tds:FirmwareVersion>"
-            f"<tds:SerialNumber>{self.mac.replace(':', '')}</tds:SerialNumber>"
+            f"<tds:SerialNumber>{escape(self.serial)}</tds:SerialNumber>"
             "<tds:HardwareId>LF925HD</tds:HardwareId>"
         )
 

@@ -70,6 +70,14 @@ async def test_describes_the_camera(device, client):
     assert uri.Uri == "rtsp://127.0.0.1:8554/leapfrog_1"
 
 
+async def test_serial_can_be_set(bridge):
+    def serial(value):
+        return leapfrog_onvif.Device(bridge.cameras["1"], "UID", 0, "", "", value).serial
+
+    assert serial("old:1984") == "old:1984"
+    assert serial("") == serial("") != "old:1984"
+
+
 async def test_identity_lasts_and_differs(bridge):
     def mac(uid):
         return leapfrog_onvif.Device(bridge.cameras["1"], uid, 0, "", "").mac
