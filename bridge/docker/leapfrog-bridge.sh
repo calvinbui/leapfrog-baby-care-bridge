@@ -70,13 +70,16 @@ AUDIO_CODEC=${LEAPFROG_AUDIO_CODEC:-alaw}
 # same clock and aresample absorbs jitter and gaps in the audio.
 #
 # Drawing the date and time needs the video to be re-encoded. The size and
-# position follow the height of the picture, and TZ sets the time zone.
+# position follow the height of the picture, and TZ sets the time zone. More
+# threads would split each picture into slices, which UniFi Protect mistakes
+# for separate frames.
 video_args=(-c:v copy)
 if [ "${LEAPFROG_OVERLAY:-0}" = "1" ]; then
     video_args=(
         -vf "drawbox=x=ih/360:y=ih/360:w=ih*43/120:h=ih*23/720:color=0x101010@0.62:t=fill,drawtext=fontfile=/usr/share/fonts/truetype/lato/Lato-Black.ttf:fontsize=h*7/240:fontcolor=white:x=h*131/720-text_w/2:y=h*7/240-ascent:text='%{localtime\:%F  %r}',format=yuv420p"
         -fps_mode passthrough -enc_time_base 1:90000
-        -c:v libx264 -preset superfast -tune zerolatency -threads 4 -g 10
+        -c:v libx264 -preset ultrafast -tune zerolatency -threads 1 -g 10
+        -x264-params "cabac=1:deblock=0,0"
         -crf 21 -maxrate 2M -bufsize 2M
     )
 fi
