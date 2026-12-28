@@ -59,6 +59,16 @@ for var in "${!LEAPFROG_@}"; do
     used_ports[$port]=1
     onvif=1
 done
+for var in "${!LEAPFROG_@}"; do
+    if [[ $var =~ ^LEAPFROG_[1-9][0-9]*_ONVIF_MAC$ && ! ${!var} =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]]; then
+        echo "[entrypoint] ERROR: $var must be a MAC address such as 02:00:00:00:00:01" >&2
+        exit 2
+    fi
+    if [[ $var =~ ^LEAPFROG_[1-9][0-9]*_ONVIF_SOURCE$ && ! ${!var} =~ ^rtsps?://[^[:space:]\"\\]+$ ]]; then
+        echo "[entrypoint] ERROR: $var must be an RTSP address" >&2
+        exit 2
+    fi
+done
 if (( onvif )) && [[ -z ${LEAPFROG_ONVIF_USERNAME:-${LEAPFROG_RTSP_USERNAME:-}} ||
                      -z ${LEAPFROG_ONVIF_PASSWORD:-${LEAPFROG_RTSP_PASSWORD:-}} ]]; then
     echo "[entrypoint] ERROR: ONVIF needs LEAPFROG_ONVIF_USERNAME and LEAPFROG_ONVIF_PASSWORD" >&2
@@ -129,6 +139,13 @@ EOF
     # reap its children. The entrypoint owns the per-camera FIFOs.
     STREAM_LINES+=("  leapfrog_${n}:" \
         "    - \"exec:${wrapper}#killsignal=15#killtimeout=2#starttimeout=60\"")
+
+    # Recorders may only accept video from the camera's own address, so pass
+    # a replacement stream through. go2rtc expands the reference.
+    local source_var="LEAPFROG_${n}_ONVIF_SOURCE"
+    if [[ -n ${!source_var:-} ]]; then
+        STREAM_LINES+=("  leapfrog_${n}_onvif:" "    - \"\${${source_var}}\"")
+    fi
 }
 
 # Discover numbered groups by name, including partial ones so they get a
@@ -136,7 +153,7 @@ EOF
 declare -A seen=()
 for var in "${!LEAPFROG_@}"; do
     [[ $var == LEAPFROG_RTSP_PASSWORD || $var == LEAPFROG_ONVIF_PASSWORD ]] && continue
-    if [[ $var =~ ^LEAPFROG_([^_]*)_(UID|PASSWORD|CONNECT_TOKEN|CAMERA_IP|INIT_WAIT_MS|ONVIF_PORT|ONVIF_SERIAL|ONVIF_STREAM_URI)$ ]]; then
+    if [[ $var =~ ^LEAPFROG_([^_]*)_(UID|PASSWORD|CONNECT_TOKEN|CAMERA_IP|INIT_WAIT_MS|ONVIF_PORT|ONVIF_MAC|ONVIF_SOURCE)$ ]]; then
         n=${BASH_REMATCH[1]}
         if [[ ! $n =~ ^[1-9][0-9]*$ ]]; then
             echo "[entrypoint] WARNING: ignoring $var; use a positive camera number without leading zeros" >&2

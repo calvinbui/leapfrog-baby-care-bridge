@@ -51,8 +51,8 @@ Settings apply to all cameras unless the name includes `<n>`.
 | `LEAPFROG_CONTROL_TOKEN` | Unset | Enable [camera controls](#camera-controls) and require this token |
 | `LEAPFROG_CONTROL_PORT` | `8555` | Camera control port |
 | `LEAPFROG_<n>_ONVIF_PORT` | Unset | Offer this camera over [ONVIF](#onvif) on this port |
-| `LEAPFROG_<n>_ONVIF_SERIAL` | Derived from the UID | Serial number to report over ONVIF |
-| `LEAPFROG_<n>_ONVIF_STREAM_URI` | This bridge's stream | RTSP address to give recorders instead, such as a restream with an overlay |
+| `LEAPFROG_<n>_ONVIF_MAC` | Derived from the UID | MAC address to report over ONVIF |
+| `LEAPFROG_<n>_ONVIF_SOURCE` | This camera | RTSP stream to offer over ONVIF instead, such as a restream with an overlay |
 | `LEAPFROG_ONVIF_USERNAME`, `LEAPFROG_ONVIF_PASSWORD` | RTSP login | ONVIF login, required with an ONVIF port |
 | `LEAPFROG_EXEC_LOG_LEVEL` | `warn` | Set to `trace` to see native bridge logs |
 | `LEAPFROG_AUTH_ACK_VAL` | `1` | Startup acknowledgement value |
@@ -152,13 +152,11 @@ In Protect, use **Advanced Adoption** with the bridge's address if the camera is
 listed, then move it with the arrow keys in its live view. Return Home and zoom do
 nothing.
 
-Protect treats a hostname as one camera, so give the bridge a hostname per camera
-and add each as `<hostname>:<port>`. It identifies a camera by the first of these that
-no other camera has: the bridge's own MAC address, the MAC address reported over
-ONVIF, then the serial number. Removing a camera with its recordings archived and
-adding it with the same identity brings the recordings back. To take over from a
-camera that Protect identified by serial number, set `LEAPFROG_<n>_ONVIF_SERIAL` to
-the old camera's serial number.
+Give the bridge a hostname per camera and add each to Protect as `<hostname>:<port>`.
+Protect identifies a camera by the bridge's own MAC address or, if another camera
+already has that, by the MAC address reported over ONVIF. Removing a camera with its
+recordings archived and adding it with the same identity brings the recordings back.
+To take over from another camera, set `LEAPFROG_<n>_ONVIF_MAC` to its MAC address.
 
 ## Build and run
 

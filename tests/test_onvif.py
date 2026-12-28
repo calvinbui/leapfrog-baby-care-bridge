@@ -7,6 +7,7 @@ import socket
 import onvif
 import pytest
 from aiohttp import ClientSession, web
+from aiohttp.test_utils import make_mocked_request
 from zeep.exceptions import Fault
 
 import leapfrog_control
@@ -70,18 +71,13 @@ async def test_describes_the_camera(device, client):
     assert uri.Uri == "rtsp://127.0.0.1:8554/leapfrog_1"
 
 
-async def test_stream_can_be_replaced(bridge):
-    uri = "rtsp://restream:8554/cot?a&b"
-    device = leapfrog_onvif.Device(bridge.cameras["1"], "UID", 0, "", "", stream_uri=uri)
-    assert "<tt:Uri>rtsp://restream:8554/cot?a&amp;b</tt:Uri>" in await device._stream_uri(None, None)
-
-
-async def test_serial_can_be_set(bridge):
-    def serial(value):
-        return leapfrog_onvif.Device(bridge.cameras["1"], "UID", 0, "", "", value).serial
-
-    assert serial("old:1984") == "old:1984"
-    assert serial("") == serial("") != "old:1984"
+async def test_mac_and_stream_can_be_set(bridge):
+    device = leapfrog_onvif.Device(
+        bridge.cameras["1"], "UID", 0, "", "", "02:00:00:00:00:0a", "leapfrog_1_onvif"
+    )
+    request = make_mocked_request("POST", "/", headers={"Host": "nursery:80"})
+    assert device.mac == "02:00:00:00:00:0A"
+    assert "rtsp://nursery:8554/leapfrog_1_onvif<" in await device._stream_uri(request, None)
 
 
 async def test_identity_lasts_and_differs(bridge):

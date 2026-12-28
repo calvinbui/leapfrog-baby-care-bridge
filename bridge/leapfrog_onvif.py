@@ -117,18 +117,17 @@ class Device:
         port: int,
         username: str,
         password: str,
-        serial: str = "",
-        stream_uri: str = "",
+        mac: str = "",
+        stream: str = "",
     ) -> None:
-        # Recorders tell cameras apart by MAC address or serial number, so derive lasting ones.
+        # Recorders tell cameras apart by MAC address, so derive a lasting one.
         digest = hashlib.sha256(uid.encode()).digest()
-        self.mac = bytes((digest[0] & 0xFC | 0x02, *digest[1:6])).hex(":").upper()
-        self.serial = serial or self.mac.replace(":", "")
+        self.mac = mac.upper() or bytes((digest[0] & 0xFC | 0x02, *digest[1:6])).hex(":").upper()
         self.uuid = uuid.UUID(bytes=digest[:16], version=4)
         self.port = port
         self.name = f"LeapFrog camera {camera.number}"
         self._camera = camera
-        self._stream = stream_uri
+        self._stream = stream or f"leapfrog_{camera.number}"
         self._username = username
         self._password = password
         # Only logged-in clients are told this path.
@@ -325,7 +324,7 @@ class Device:
         return (
             "<tds:Manufacturer>LeapFrog</tds:Manufacturer><tds:Model>LF925HD</tds:Model>"
             "<tds:FirmwareVersion>1.0.0</tds:FirmwareVersion>"
-            f"<tds:SerialNumber>{escape(self.serial)}</tds:SerialNumber>"
+            f"<tds:SerialNumber>{self.mac.replace(':', '')}</tds:SerialNumber>"
             "<tds:HardwareId>LF925HD</tds:HardwareId>"
         )
 
@@ -365,22 +364,21 @@ class Device:
         )
 
     async def _stream_uri(self, request: web.Request, _action: ElementTree.Element) -> str:
-        if self._stream:
-            return self._media_uri(self._stream)
-        stream = self._camera.as_dict()["stream"]
+        port = self._camera.as_dict()["stream"]["port"]
         host = re.sub(r":\d+$", "", request.host)
-        return self._media_uri(f"rtsp://{host}:{stream['port']}/{stream['name']}")
+        return self._media_uri(f"rtsp://{host}:{port}/{self._stream}")
 
     async def _snapshot_uri(self, request: web.Request, _action: ElementTree.Element) -> str:
         return self._media_uri(f"http://{request.host}/snapshot/{self._snapshot}.jpg")
 
     async def _get_snapshot(self, _request: web.Request) -> web.Response:
         port = os.environ.get("LEAPFROG_API_PORT", "1984")
-        name = self._camera.as_dict()["stream"]["name"]
         try:
             async with (
                 ClientSession(timeout=ClientTimeout(total=15), raise_for_status=True) as session,
-                session.get(f"http://127.0.0.1:{port}/api/frame.jpeg", params={"src": name}) as response,
+                session.get(
+                    f"http://127.0.0.1:{port}/api/frame.jpeg", params={"src": self._stream}
+                ) as response,
             ):
                 return web.Response(body=await response.read(), content_type="image/jpeg")
         except (ClientError, TimeoutError):
