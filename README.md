@@ -6,7 +6,7 @@ over RTSP, and control them from Home Assistant. The bridge targets the SDK libr
 
 The [native bridge](bridge/leapfrog_native.c) discovers each camera on the
 LAN, authenticates with it and decrypts the media. FFmpeg copies the H.264
-video without re-encoding it and converts G.711 audio to AAC. Cameras stay
+video without re-encoding it, unless the overlay is on, and converts G.711 audio to AAC. Cameras stay
 connected even when nobody is watching.
 
 ## Camera configuration
@@ -44,6 +44,7 @@ Settings apply to all cameras unless the name includes `<n>`.
 | `LEAPFROG_ACCOUNT` | `admin` | Camera AV account |
 | `LEAPFROG_IOTC_CHANNEL` | `0` | Camera AV channel |
 | `LEAPFROG_DISABLE_AUDIO` | `0` | Set to `1` for video only |
+| `LEAPFROG_OVERLAY` | `0` | Set to `1` to draw the date and time on the video, in the time zone set by `TZ`. Re-encodes the video, so it needs more CPU |
 | `LEAPFROG_AUDIO_CODEC` | `alaw` | G.711 input codec: `alaw` or `mulaw` |
 | `LEAPFROG_DURATION` | `0` | Session length in seconds; `0` streams continuously |
 | `LEAPFROG_RTSP_PORT` | `8554` | RTSP listening port |
@@ -52,7 +53,6 @@ Settings apply to all cameras unless the name includes `<n>`.
 | `LEAPFROG_CONTROL_PORT` | `8555` | Camera control port |
 | `LEAPFROG_<n>_ONVIF_PORT` | Unset | Offer this camera over [ONVIF](#onvif) on this port |
 | `LEAPFROG_<n>_ONVIF_MAC` | Derived from the UID | MAC address to report over ONVIF |
-| `LEAPFROG_<n>_ONVIF_SOURCE` | This camera | RTSP stream to offer over ONVIF instead, such as a restream with an overlay |
 | `LEAPFROG_ONVIF_USERNAME`, `LEAPFROG_ONVIF_PASSWORD` | RTSP login | ONVIF login, required with an ONVIF port |
 | `LEAPFROG_EXEC_LOG_LEVEL` | `warn` | Set to `trace` to see native bridge logs |
 | `LEAPFROG_AUTH_ACK_VAL` | `1` | Startup acknowledgement value |

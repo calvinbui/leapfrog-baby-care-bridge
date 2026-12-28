@@ -21,6 +21,7 @@ RUN test "$(dpkg --print-architecture)" = arm64 \
     && apt-get install -y --no-install-recommends \
         dnsmasq \
         ffmpeg \
+        fonts-lato \
         tini \
         jq \
         wget \

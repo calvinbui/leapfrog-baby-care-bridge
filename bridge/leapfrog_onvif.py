@@ -118,7 +118,6 @@ class Device:
         username: str,
         password: str,
         mac: str = "",
-        stream: str = "",
     ) -> None:
         # Recorders tell cameras apart by MAC address, so derive a lasting one.
         digest = hashlib.sha256(uid.encode()).digest()
@@ -127,7 +126,7 @@ class Device:
         self.port = port
         self.name = f"LeapFrog camera {camera.number}"
         self._camera = camera
-        self._stream = stream or f"leapfrog_{camera.number}"
+        self._stream = f"leapfrog_{camera.number}"
         self._username = username
         self._password = password
         # Only logged-in clients are told this path.
