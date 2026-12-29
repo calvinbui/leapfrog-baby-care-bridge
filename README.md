@@ -209,5 +209,10 @@ Based on the protocol research and bridge by
 [rinosaur681](https://github.com/rinosaur681/vtech-baby-pro-bridge).
 See [LICENSE](LICENSE) for the copyright and licensing notice.
 
+The icon in `custom_components/leapfrog_baby_care/brand` is the LeapFrog Baby Care
+app's icon (`com.leapfrog.babycare.app`), with its corners rounded. The icon and the
+LeapFrog name belong to LeapFrog and its owners. They are used only to identify the
+cameras this works with, and aren't covered by this repository's licence.
+
 Independent project, unaffiliated with LeapFrog, VTech or ThroughTek.
 AI assisted with development.
