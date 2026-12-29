@@ -1,6 +1,7 @@
 """The control API."""
 
 import asyncio
+import os
 import signal
 
 import pytest
@@ -49,6 +50,18 @@ async def test_rejects_bad_commands(api, sent, path, arguments, status):
     assert not sent
 
 
+async def test_overlay_readings(bridge, tmp_path, monkeypatch):
+    monkeypatch.setattr(leapfrog_control, "READINGS_FILE", str(tmp_path / "{}.txt"))
+    camera = bridge.cameras["1"]
+    while not camera.online:
+        await asyncio.sleep(0.01)
+    leapfrog_control.write_readings(camera)
+    assert (tmp_path / "1.txt").read_text(encoding="utf-8") == "21.4°C  45%\n"
+    monkeypatch.setenv("LEAPFROG_OVERLAY", "1")
+    camera._set_online(False)
+    assert (tmp_path / "1.txt").read_text(encoding="utf-8") == "\n"
+
+
 async def test_video_quality_restarts_the_stream(api, bridge, tmp_path, monkeypatch):
     monkeypatch.setattr(leapfrog_control, "STREAM_PID_FILE", str(tmp_path / "{}.pid"))
     monkeypatch.setattr(leapfrog_control, "STREAM_START_TIME", 0.5)
@@ -67,6 +80,26 @@ async def test_video_quality_restarts_the_stream(api, bridge, tmp_path, monkeypa
             stream.kill()
     response = await api.post("/api/cameras/1/video_quality", json={"quality": "480p"})
     assert response.status == 200
+
+
+@pytest.mark.parametrize(("started", "restarts"), [("before", 0), ("during", 1)])
+def test_quality_returns_after_the_parent_viewer(tmp_path, monkeypatch, started, restarts):
+    monkeypatch.setattr(leapfrog_control, "STREAM_PID_FILE", str(tmp_path / "{}.pid"))
+    camera = leapfrog_control.Camera("1", {}, lambda _: None)
+    calls = []
+    monkeypatch.setattr(camera, "_restart_stream", lambda: calls.append(1))
+    viewer = {True: b"75b 01000000\n", False: b"75b 00000000\n"}
+    quality = {"1080p": b"323 0000000002000000\n", "720p": b"323 0000000001000000\n"}
+    pid = tmp_path / "1.pid"
+    pid.write_text("1\n")
+    if started == "before":
+        os.utime(pid, (1000, 1000))
+    for line in (viewer[False], quality["1080p"], viewer[True], quality["720p"], viewer[False]):
+        camera._receive(line)
+    assert not calls
+    camera._receive(quality["1080p"])
+    camera._receive(viewer[True])
+    assert len(calls) == restarts
 
 
 async def test_refused_changes(api, bridge, sent):

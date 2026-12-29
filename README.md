@@ -44,7 +44,7 @@ Settings apply to all cameras unless the name includes `<n>`.
 | `LEAPFROG_ACCOUNT` | `admin` | Camera AV account |
 | `LEAPFROG_IOTC_CHANNEL` | `0` | Camera AV channel |
 | `LEAPFROG_DISABLE_AUDIO` | `0` | Set to `1` for video only |
-| `LEAPFROG_OVERLAY` | `0` | Set to `1` to draw the date and time on the video, in the time zone set by `TZ`. Re-encodes the video, so it needs more CPU |
+| `LEAPFROG_OVERLAY` | `0` | Set to `1` to draw the date and time on the video, in the time zone set by `TZ`, and the room's temperature and humidity if the camera controls are on. Re-encodes the video, so it needs more CPU |
 | `LEAPFROG_AUDIO_CODEC` | `alaw` | G.711 input codec: `alaw` or `mulaw` |
 | `LEAPFROG_DURATION` | `0` | Session length in seconds; `0` streams continuously |
 | `LEAPFROG_RTSP_PORT` | `8554` | RTSP listening port |
@@ -90,7 +90,7 @@ control token. Each camera gets:
 | Motion recording | Record motion to the app's event log. Needs motion detection |
 | Temperature detection, Maximum temperature, Minimum temperature | The app's temperature alert |
 | Camera LEDs | Turn the camera's status lights on or off |
-| Video quality | Restarts that camera's video. The camera refuses to change this while the parent viewer is on |
+| Video quality | Restarts that camera's video. The camera switches to 720p and refuses changes while the parent viewer is on. Video that starts then restarts at the chosen quality once the viewer is off |
 
 Video stops while a camera is parked.
 

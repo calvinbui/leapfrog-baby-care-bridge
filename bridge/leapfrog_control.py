@@ -36,6 +36,10 @@ NATIVE_COMMAND = ("chroot", "/chroot", "/data/local/tmp/leapfrog_native")
 STREAM_PID_FILE = "/tmp/leapfrog-stream-{}.pid"
 # Seconds. go2rtc takes a minute to notice a stream that stops while it starts.
 STREAM_START_TIME = 20.0
+# The camera switches to this while the parent viewer is connected.
+VIEWER_QUALITY = "720p"
+# Read by the overlay in leapfrog-bridge.sh.
+READINGS_FILE = "/tmp/leapfrog-readings-{}.txt"
 RESPONSE_TIMEOUT = 2.0
 ATTEMPTS = 3
 READY_TIMEOUT = 90.0
@@ -70,6 +74,7 @@ class Camera:
         self._lock = asyncio.Lock()
         self._last_light = (protocol.LIGHT_PRESETS["white"], (0, 0, 0))
         self._stream_restart: asyncio.TimerHandle | None = None
+        self._viewer_since: float | None = None
         self._move: asyncio.Task[None] | None = None
         self._move_control = 0
         self._move_started = self._move_ends = 0.0
@@ -174,7 +179,8 @@ class Camera:
             self._changed.put_nowait(request)
         state = {**self.state, **protocol.parse(code, payload)}
         if state != self.state:
-            self.state = state
+            previous, self.state = self.state, state
+            self._follow_viewer(previous)
             if self.online:
                 self._on_change(self)
         if (waiter := self._waiters.get(code)) and not waiter.done():
@@ -343,6 +349,21 @@ class Camera:
         await self.refresh(protocol.GET_VIDEO_QUALITY)
         self._restart_stream()
 
+    def _follow_viewer(self, previous: dict[str, Any]) -> None:
+        """Restore the quality of video that started while the parent viewer was connected."""
+        if self.state.get("parent_viewer"):
+            if not previous.get("parent_viewer"):
+                # It may have connected at any time since the last poll, or long before the first.
+                self._viewer_since = time.time() - POLL_INTERVAL if "parent_viewer" in previous else 0.0
+        elif self._viewer_since is not None and self.state.get("video_quality") not in (None, VIEWER_QUALITY):
+            since, self._viewer_since = self._viewer_since, None
+            with contextlib.suppress(FileNotFoundError):
+                if os.stat(STREAM_PID_FILE.format(self.number)).st_mtime >= since:
+                    _LOGGER.info(
+                        "camera %s: restarting the video at %s", self.number, self.state["video_quality"]
+                    )
+                    self._restart_stream()
+
     def _restart_stream(self) -> None:
         """Stop the video, which go2rtc starts again. A running stream keeps its old quality."""
         if self._stream_restart:
@@ -502,6 +523,8 @@ class Server:
         return await handler(request)
 
     def _publish(self, camera: Camera) -> None:
+        if os.environ.get("LEAPFROG_OVERLAY") == "1":
+            write_readings(camera)
         for queue in self._clients.values():
             queue.put_nowait(camera.as_dict())
 
@@ -587,6 +610,18 @@ def camera_env(number: str) -> dict[str, str]:
             "LEAPFROG_LICENSE_KEY_FILE", "/data/local/tmp/LICENSE_KEY.txt"
         ),
     }
+
+
+def write_readings(camera: Camera) -> None:
+    """Give the overlay the room's temperature and humidity, or nothing if they are out of date."""
+    text = ""
+    if camera.online and "temperature" in camera.state:
+        text = f"{camera.state['temperature']:.1f}°C  {camera.state['humidity']}%"
+    path = READINGS_FILE.format(camera.number)
+    # ffmpeg reads the file for every picture, so it must never see part of it.
+    with open(f"{path}.new", "w", encoding="utf-8") as file:
+        file.write(f"{text}\n")
+    os.replace(f"{path}.new", path)
 
 
 def onvif_devices(server: Server) -> list[onvif.Device]:

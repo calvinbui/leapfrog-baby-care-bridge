@@ -72,14 +72,25 @@ AUDIO_CODEC=${LEAPFROG_AUDIO_CODEC:-alaw}
 # Use wallclock timestamps on both inputs or neither. -copyts keeps them on the
 # same clock and aresample absorbs jitter and gaps in the audio.
 #
-# Drawing the date and time needs the video to be re-encoded. The size and
-# position follow the height of the picture, and TZ sets the time zone. More
-# threads would split each picture into slices, which UniFi Protect mistakes
-# for separate frames.
+# Drawing the overlay needs the video to be re-encoded. The size and position
+# follow the height of the picture, and TZ sets the time zone. The camera
+# controls keep the temperature and humidity in a file. More threads would
+# split each picture into slices, which UniFi Protect mistakes for separate
+# frames.
 video_args=(-c:v copy)
 if [ "${LEAPFROG_OVERLAY:-0}" = "1" ]; then
+    text="drawtext=fontfile=/usr/share/fonts/truetype/lato/Lato-Black.ttf:fontsize=h*7/240:fontcolor=white:y=h*7/240-ascent"
+    width=43/120
+    readings=
+    onvif_port="LEAPFROG_${camera}_ONVIF_PORT"
+    if [ -n "${LEAPFROG_CONTROL_TOKEN:-}${!onvif_port:-}" ]; then
+        readings_file="/tmp/leapfrog-readings-$camera.txt"
+        [ -e "$readings_file" ] || echo > "$readings_file"
+        width=79/144
+        readings=",$text:x=h*11/24-text_w/2:expansion=none:textfile=$readings_file:reload=1"
+    fi
     video_args=(
-        -vf "drawbox=x=ih/360:y=ih/360:w=ih*43/120:h=ih*23/720:color=0x101010@0.62:t=fill,drawtext=fontfile=/usr/share/fonts/truetype/lato/Lato-Black.ttf:fontsize=h*7/240:fontcolor=white:x=h*131/720-text_w/2:y=h*7/240-ascent:text='%{localtime\:%F  %r}',format=yuv420p"
+        -vf "drawbox=x=ih/360:y=ih/360:w=ih*$width:h=ih*23/720:color=0x101010@0.62:t=fill,$text:x=h*131/720-text_w/2:text='%{localtime\:%F  %r}'$readings,format=yuv420p"
         -fps_mode passthrough -enc_time_base 1:90000
         -c:v libx264 -preset ultrafast -tune zerolatency -threads 1 -g 10
         -x264-params "cabac=1:deblock=0,0"
