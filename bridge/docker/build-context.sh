@@ -139,4 +139,4 @@ du -sh rootfs/
 echo "[build-context] /data/local/tmp/:"
 ls -la rootfs/data/local/tmp/
 
-echo "[build-context] ready. The build host must run amd64 and arm64 stages. See ../../README.md."
+echo "[build-context] ready. See ../../README.md."
