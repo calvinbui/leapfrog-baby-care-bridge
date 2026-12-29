@@ -1,11 +1,6 @@
 pytest==9.0.3
 pytest-asyncio==1.4.0
-pytest-homeassistant==2026.11.2
+aiohttp==3.14.5
 ruff==0.17.6
 # Checks the ONVIF devices against the client Home Assistant uses.
 onvif-zeep-async==4.3.0
-# Needed by the stream and ffmpeg integrations.
-av>=19.0.2
-ha-ffmpeg==3.2.2
-numpy==2.3.2
-PyTurboJPEG==1.8.3

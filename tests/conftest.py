@@ -11,11 +11,6 @@ import leapfrog_control
 TOKEN = "test-token"
 
 
-@pytest.fixture(autouse=True)
-def _custom_integrations(enable_custom_integrations):
-    """Load the integration from this repository."""
-
-
 @pytest.fixture
 def sent(monkeypatch):
     """Record every message sent to a camera."""
@@ -31,7 +26,7 @@ def sent(monkeypatch):
 
 
 @pytest.fixture
-async def bridge(socket_enabled, monkeypatch):
+async def bridge(monkeypatch):
     """Run the control server with one fake camera."""
     fake = Path(__file__).with_name("fake_camera.py")
     monkeypatch.setattr(leapfrog_control, "NATIVE_COMMAND", (sys.executable, str(fake)))
