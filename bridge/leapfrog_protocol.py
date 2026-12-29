@@ -19,6 +19,7 @@ SET_PARAMS = 0x731
 PLAY_SOUND = 0x735
 GET_TEMPERATURE_ALERT = 0x74B
 SET_TEMPERATURE_ALERT = 0x74D
+GET_PARENT_VIEWER = 0x75A
 GET_MOTION_DETECTION = 0x7A4
 SET_MOTION_DETECTION = 0x7A6
 GET_SOUND_DETECTION = 0x7B0
@@ -97,6 +98,7 @@ STATE_REQUESTS = {
     GET_SOUND_SENSITIVITY: bytes(8),
     GET_TEMPERATURE_ALERT: bytes(4),
     GET_VIDEO_QUALITY: bytes(8),
+    GET_PARENT_VIEWER: bytes(4),
 }
 
 # The first integer of CHANGED: which request reads the changed setting.
@@ -278,6 +280,8 @@ def parse(code: int, data: bytes) -> dict[str, Any]:
                 "temperature_maximum": round(maximum / 10),
                 "temperature_minimum": round(minimum / 10),
             }
+        if code == GET_PARENT_VIEWER + 1:
+            return {"parent_viewer": struct.unpack_from("<i", data)[0] != 0}
         if code == GET_VIDEO_QUALITY + 1:
             return {"video_quality": _QUALITY_NAMES.get(data[4])}
     except (IndexError, struct.error):

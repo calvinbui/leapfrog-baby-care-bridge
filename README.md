@@ -85,6 +85,7 @@ control token. Each camera gets:
 | Night vision | Colour or black and white |
 | Parking mode | Turn the camera and microphone off |
 | Temperature, Humidity | Room readings from the camera, updated about every 30 seconds |
+| Parent viewer | Whether the parent viewer is connected to the camera, updated about every 30 seconds |
 | Motion detection, Sound detection | Off, or low, medium or high sensitivity |
 | Motion recording | Record motion to the app's event log. Needs motion detection |
 | Temperature detection, Maximum temperature, Minimum temperature | The app's temperature alert |

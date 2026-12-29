@@ -1,5 +1,13 @@
 {
   "entity": {
+    "binary_sensor": {
+      "parent_viewer": {
+        "default": "mdi:monitor-off",
+        "state": {
+          "on": "mdi:monitor"
+        }
+      }
+    },
     "light": {
       "night_light": {
         "default": "mdi:lightbulb-night"

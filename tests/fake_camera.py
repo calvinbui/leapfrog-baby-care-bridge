@@ -17,6 +17,7 @@ state = {
     0x7DF: bytes.fromhex("01000000"),
     0x74C: struct.pack("<3i", 0, 288, 177),
     0x323: bytes.fromhex("0000000001000000"),
+    0x75B: bytes.fromhex("01000000"),
 }
 
 

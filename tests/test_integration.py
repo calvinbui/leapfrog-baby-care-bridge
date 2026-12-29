@@ -56,6 +56,7 @@ async def test_initial_state(hass, entry):
     assert state(hass, "sensor.temperature").state == "21.4"
     assert state(hass, "sensor.temperature").attributes["unit_of_measurement"] == "°C"
     assert state(hass, "sensor.humidity").state == "45"
+    assert state(hass, "binary_sensor.parent_viewer").state == "on"
     assert state(hass, "select.sound").state == "off"
     assert state(hass, "switch.sleep_profile").state == "off"
     assert state(hass, "switch.parking_mode").state == "off"

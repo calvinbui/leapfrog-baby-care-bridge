@@ -6,6 +6,7 @@ DOMAIN = "leapfrog_baby_care"
 DEFAULT_PORT = 8555
 
 PLATFORMS = [
+    Platform.BINARY_SENSOR,
     Platform.CAMERA,
     Platform.LIGHT,
     Platform.MEDIA_PLAYER,

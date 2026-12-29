@@ -49,6 +49,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "parent_viewer": {
+        "name": "Parent viewer"
+      }
+    },
     "light": {
       "night_light": {
         "name": "Night light",

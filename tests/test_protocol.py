@@ -95,6 +95,8 @@ def test_parse_live_capture():
         "temperature_maximum": 29,
         "temperature_minimum": 18,
     }
+    assert protocol.parse(0x75B, bytes.fromhex("01000000")) == {"parent_viewer": True}
+    assert protocol.parse(0x75B, bytes(4)) == {"parent_viewer": False}
     assert protocol.parse(0x323, bytes.fromhex("000000000134fa76")) == {"video_quality": "720p"}
 
 
@@ -133,6 +135,7 @@ def test_parse():
         0x7DF,
         0x74C,
         0x323,
+        0x75B,
         0x9999,
     ],
 )
