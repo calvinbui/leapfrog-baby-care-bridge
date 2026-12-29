@@ -1,6 +1,7 @@
 """The control API."""
 
 import asyncio
+import signal
 
 import pytest
 from aiohttp import ClientSession
@@ -37,6 +38,8 @@ async def test_rejects_bad_token(bridge):
         ("1/play", {"sound": "metal"}, 400),
         ("1/light", {"on": True, "rgb": [0, 0, 256]}, 400),
         ("1/stop", {"extra": 1}, 400),
+        ("1/temperature_alert", {"maximum": 41}, 400),
+        ("1/motion_detection", {"level": "extreme"}, 400),
         ("1/stop", [], 400),
     ],
 )
@@ -44,6 +47,36 @@ async def test_rejects_bad_commands(api, sent, path, arguments, status):
     sent.clear()
     assert (await api.post(f"/api/cameras/{path}", json=arguments)).status == status
     assert not sent
+
+
+async def test_video_quality_restarts_the_stream(api, bridge, tmp_path, monkeypatch):
+    monkeypatch.setattr(leapfrog_control, "STREAM_PID_FILE", str(tmp_path / "{}.pid"))
+    monkeypatch.setattr(leapfrog_control, "STREAM_START_TIME", 0.5)
+    stream = await asyncio.create_subprocess_exec("sleep", "60")
+    (tmp_path / "1.pid").write_text(f"{stream.pid}\n")
+    try:
+        response = await api.post("/api/cameras/1/video_quality", json={"quality": "1080p"})
+        assert response.status == 409
+        assert stream.returncode is None
+        response = await api.post("/api/cameras/1/video_quality", json={"quality": "360p"})
+        assert (await response.json())["state"]["video_quality"] == "360p"
+        assert stream.returncode is None  # Still starting.
+        assert await asyncio.wait_for(stream.wait(), 5) == -signal.SIGTERM
+    finally:
+        if stream.returncode is None:
+            stream.kill()
+    response = await api.post("/api/cameras/1/video_quality", json={"quality": "480p"})
+    assert response.status == 200
+
+
+async def test_refused_changes(api, bridge, sent):
+    response = await api.post("/api/cameras/1/video_quality", json={"quality": "1080p"})
+    assert response.status == 409
+    assert "parent viewer" in await response.text()
+    sent.clear()
+    response = await api.post("/api/cameras/1/temperature_alert", json={"minimum": 30})
+    assert response.status == 409
+    assert [code for code, _ in sent] == [0x74B]
 
 
 async def test_move_always_stops(api, sent):

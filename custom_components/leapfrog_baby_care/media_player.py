@@ -29,7 +29,7 @@ SOUNDS = {
     "Crickets": "crickets",
     "Stream": "stream",
     "Birds": "birds",
-    "Heartbeat": "heartbeat",
+    "Shh-Shh": "shh",
 }
 SOUND_NAMES = {sound: name for name, sound in SOUNDS.items()}
 

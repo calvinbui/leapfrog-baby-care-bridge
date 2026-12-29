@@ -68,7 +68,32 @@
         "name": "Sounds"
       }
     },
+    "number": {
+      "temperature_maximum": {
+        "name": "Maximum temperature"
+      },
+      "temperature_minimum": {
+        "name": "Minimum temperature"
+      }
+    },
     "select": {
+      "sound": {
+        "name": "Sound",
+        "state": {
+          "off": "Off",
+          "play_all": "Play all melodies",
+          "melody_1": "Melody 1",
+          "melody_2": "Melody 2",
+          "melody_3": "Melody 3",
+          "melody_4": "Melody 4",
+          "melody_5": "Melody 5",
+          "white_noise": "White noise",
+          "crickets": "Crickets",
+          "stream": "Stream",
+          "birds": "Birds",
+          "shh": "Shh-Shh"
+        }
+      },
       "night_vision": {
         "name": "Night vision",
         "state": {
@@ -93,6 +118,33 @@
           "30_minutes": "30 minutes",
           "60_minutes": "60 minutes"
         }
+      },
+      "motion_detection": {
+        "name": "Motion detection",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "sound_detection": {
+        "name": "Sound detection",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "video_quality": {
+        "name": "Video quality",
+        "state": {
+          "1080p": "1080P",
+          "720p": "720P",
+          "480p": "480P",
+          "360p": "360P"
+        }
       }
     },
     "switch": {
@@ -101,6 +153,18 @@
       },
       "night_light_auto_brightness": {
         "name": "Night light auto brightness"
+      },
+      "sleep_profile": {
+        "name": "Sleep profile"
+      },
+      "camera_leds": {
+        "name": "Camera LEDs"
+      },
+      "motion_recording": {
+        "name": "Motion recording"
+      },
+      "temperature_detection": {
+        "name": "Temperature detection"
       }
     }
   },

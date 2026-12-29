@@ -1,4 +1,4 @@
-"""Night vision mode and timers."""
+"""Sounds, night vision mode, timers, detection and video quality."""
 
 from __future__ import annotations
 
@@ -13,9 +13,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import LeapFrogConfigEntry, LeapFrogCoordinator
 from .entity import LeapFrogEntity
+from .media_player import SOUNDS
 
 PARALLEL_UPDATES = 0
 TIMERS = {"non_stop": 0, "15_minutes": 900, "30_minutes": 1800, "60_minutes": 3600}
+LEVELS = {"off": "off", "low": "low", "medium": "medium", "high": "high"}
+QUALITIES = {"1080p": "1080p", "720p": "720p", "480p": "480p", "360p": "360p"}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -28,6 +31,21 @@ class LeapFrogSelectDescription(SelectEntityDescription):
     values: Mapping[str, Any]
 
 
+SOUND = LeapFrogSelectDescription(
+    key="sound",
+    state_key="sound",
+    command="play",
+    argument="sound",
+    values={"off": None, **{sound: sound for sound in SOUNDS.values()}},
+)
+SOUND_DETECTION = LeapFrogSelectDescription(
+    key="sound_detection",
+    entity_category=EntityCategory.CONFIG,
+    state_key="sound_sensitivity",
+    command="sound_detection",
+    argument="level",
+    values=LEVELS,
+)
 SELECTS = (
     LeapFrogSelectDescription(
         key="night_vision",
@@ -52,6 +70,22 @@ SELECTS = (
         argument="seconds",
         values=TIMERS,
     ),
+    LeapFrogSelectDescription(
+        key="motion_detection",
+        entity_category=EntityCategory.CONFIG,
+        state_key="motion_detection",
+        command="motion_detection",
+        argument="level",
+        values=LEVELS,
+    ),
+    LeapFrogSelectDescription(
+        key="video_quality",
+        entity_category=EntityCategory.CONFIG,
+        state_key="video_quality",
+        command="video_quality",
+        argument="quality",
+        values=QUALITIES,
+    ),
 )
 
 
@@ -64,6 +98,11 @@ async def async_setup_entry(
         LeapFrogSelect(coordinator, camera_id, description)
         for camera_id in coordinator.data
         for description in SELECTS
+    )
+    async_add_entities(LeapFrogSoundSelect(coordinator, camera_id, SOUND) for camera_id in coordinator.data)
+    async_add_entities(
+        LeapFrogSoundDetectionSelect(coordinator, camera_id, SOUND_DETECTION)
+        for camera_id in coordinator.data
     )
 
 
@@ -94,3 +133,25 @@ class LeapFrogSelect(LeapFrogEntity, SelectEntity):
         """Change the setting."""
         description = self.entity_description
         await self._command(description.command, **{description.argument: description.values[option]})
+
+
+class LeapFrogSoundSelect(LeapFrogSelect):
+    """The sound that is playing."""
+
+    @override
+    async def async_select_option(self, option: str) -> None:
+        """Play a sound or stop."""
+        if option == "off":
+            await self._command("stop")
+        else:
+            await super().async_select_option(option)
+
+
+class LeapFrogSoundDetectionSelect(LeapFrogSelect):
+    """Sound detection, which the camera keeps apart from its sensitivity."""
+
+    @property
+    @override
+    def current_option(self) -> str | None:
+        """Return the sensitivity, or off."""
+        return "off" if self._state.get("sound_detection") is False else super().current_option

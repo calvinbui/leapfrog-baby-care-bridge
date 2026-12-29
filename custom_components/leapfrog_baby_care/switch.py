@@ -1,4 +1,4 @@
-"""Parking and automatic night light brightness."""
+"""Parking, sleep profile, automatic night light brightness and camera settings."""
 
 from __future__ import annotations
 
@@ -28,10 +28,33 @@ class LeapFrogSwitchDescription(SwitchEntityDescription):
 SWITCHES = (
     LeapFrogSwitchDescription(key="parking", state_key="parked", command="park", argument="parked"),
     LeapFrogSwitchDescription(
+        key="sleep_profile", state_key="sleep_profile", command="sleep_profile", argument="on"
+    ),
+    LeapFrogSwitchDescription(
         key="night_light_auto_brightness",
-        entity_category=EntityCategory.CONFIG,
         state_key="light_auto_brightness",
         command="light_auto_brightness",
+        argument="on",
+    ),
+    LeapFrogSwitchDescription(
+        key="camera_leds",
+        entity_category=EntityCategory.CONFIG,
+        state_key="leds",
+        command="leds",
+        argument="on",
+    ),
+    LeapFrogSwitchDescription(
+        key="motion_recording",
+        entity_category=EntityCategory.CONFIG,
+        state_key="motion_recording",
+        command="motion_recording",
+        argument="on",
+    ),
+    LeapFrogSwitchDescription(
+        key="temperature_detection",
+        entity_category=EntityCategory.CONFIG,
+        state_key="temperature_alert",
+        command="temperature_alert",
         argument="on",
     ),
 )

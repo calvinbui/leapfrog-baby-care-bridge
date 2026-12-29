@@ -79,9 +79,17 @@ control token. Each camera gets:
 | Night light | On/off, colour, brightness and the rainbow, sun and ocean effects |
 | Night light auto brightness | Let the camera set the brightness |
 | Night light timer, Sound timer | Non-stop, 15, 30 or 60 minutes |
-| Sounds | Play melodies and soothing sounds, stop, volume (five steps) |
+| Sound | Pick a melody or soothing sound, or turn it off |
+| Sounds | The same as a media player, with volume (five steps) |
+| Sleep profile | The camera's own mix of light and sound for sleep |
 | Night vision | Colour or black and white |
 | Parking mode | Turn the camera and microphone off |
+| Temperature, Humidity | Room readings from the camera, updated about every 30 seconds |
+| Motion detection, Sound detection | Off, or low, medium or high sensitivity |
+| Motion recording | Record motion to the app's event log. Needs motion detection |
+| Temperature detection, Maximum temperature, Minimum temperature | The app's temperature alert |
+| Camera LEDs | Turn the camera's status lights on or off |
+| Video quality | Restarts that camera's video. The camera refuses to change this while the parent viewer is on |
 
 Video stops while a camera is parked.
 
@@ -160,9 +168,12 @@ To take over from another camera, set `LEAPFROG_<n>_ONVIF_MAC` to its MAC addres
 
 ## Build and run
 
-The build uses an amd64 Android NDK toolchain and produces an arm64 Linux
-image. Supply the following files locally. To use other paths, set the
-variables in parentheses before running `build-context.sh`:
+Build for the host's own architecture. On amd64, install `qemu-user-static` to run
+the one arm64 program, which talks to the cameras. Video and everything else run
+natively. On arm64, the build needs to emulate the amd64 Android NDK toolchain.
+
+Supply the following files locally. To use other paths, set the variables in
+parentheses before running `build-context.sh`:
 
 - `~/bionic-rootfs.tar.gz` or `~/bionic-rootfs/` — Android bionic runtime
   (`ROOTFS_TARBALL` or `ROOTFS_DIR`).
@@ -172,8 +183,8 @@ variables in parentheses before running `build-context.sh`:
 ```sh
 cd bridge/docker
 ./build-context.sh
-podman build --platform linux/arm64 -t leapfrog-bridge .
-podman run -d --name leapfrog-bridge --platform linux/arm64 \
+podman build -t leapfrog-bridge .
+podman run -d --name leapfrog-bridge \
     --network host --restart unless-stopped --stop-timeout 20 \
     --cap-add SYS_ADMIN --cap-add SYS_CHROOT --env-file ../../.env leapfrog-bridge
 ```

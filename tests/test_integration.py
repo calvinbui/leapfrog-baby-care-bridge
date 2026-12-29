@@ -53,6 +53,11 @@ async def test_initial_state(hass, entry):
     assert state(hass, "select.night_vision").state == "black_white"
     assert state(hass, "select.sound_timer").state == "15_minutes"
     assert state(hass, "select.night_light_timer").state == "non_stop"
+    assert state(hass, "sensor.temperature").state == "21.4"
+    assert state(hass, "sensor.temperature").attributes["unit_of_measurement"] == "°C"
+    assert state(hass, "sensor.humidity").state == "45"
+    assert state(hass, "select.sound").state == "off"
+    assert state(hass, "switch.sleep_profile").state == "off"
     assert state(hass, "switch.parking_mode").state == "off"
     assert state(hass, "switch.night_light_auto_brightness").state == "on"
 
@@ -71,6 +76,20 @@ async def test_controls(hass, entry, sent):
     await call(hass, "media_player", "media_play", "sounds")
     assert state(hass, "media_player.sounds").attributes["source"] == "White noise"
 
+    await call(hass, "select", "select_option", "sound", option="shh")
+    assert state(hass, "select.sound").state == "shh"
+    assert state(hass, "media_player.sounds").attributes["source"] == "Shh-Shh"
+    await call(hass, "select", "select_option", "sound", option="off")
+    assert state(hass, "select.sound").state == "off"
+    assert state(hass, "media_player.sounds").state == "idle"
+
+    await call(hass, "switch", "turn_on", "sleep_profile")
+    assert state(hass, "switch.sleep_profile").state == "on"
+    assert state(hass, "select.sound").state == "white_noise"
+    await call(hass, "switch", "turn_off", "sleep_profile")
+    assert state(hass, "switch.sleep_profile").state == "off"
+    assert state(hass, "select.sound").state == "off"
+
     await call(hass, "select", "select_option", "sound_timer", option="60_minutes")
     assert state(hass, "select.sound_timer").state == "60_minutes"
     await call(hass, "select", "select_option", "night_light_timer", option="30_minutes")
@@ -80,6 +99,40 @@ async def test_controls(hass, entry, sent):
     assert state(hass, "switch.parking_mode").state == "on"
     await call(hass, "switch", "turn_off", "parking_mode")
     assert state(hass, "switch.parking_mode").state == "off"
+
+
+async def test_camera_settings(hass, entry):
+    assert state(hass, "switch.camera_leds").state == "off"
+    await call(hass, "switch", "turn_on", "camera_leds")
+    assert state(hass, "switch.camera_leds").state == "on"
+
+    assert state(hass, "select.motion_detection").state == "high"
+    assert state(hass, "switch.motion_recording").state == "on"
+    await call(hass, "select", "select_option", "motion_detection", option="off")
+    assert state(hass, "select.motion_detection").state == "off"
+    assert state(hass, "switch.motion_recording").state == "off"
+    await call(hass, "switch", "turn_on", "motion_recording")
+    assert state(hass, "select.motion_detection").state == "medium"
+
+    assert state(hass, "select.sound_detection").state == "low"
+    await call(hass, "select", "select_option", "sound_detection", option="off")
+    assert state(hass, "select.sound_detection").state == "off"
+    await call(hass, "select", "select_option", "sound_detection", option="high")
+    assert state(hass, "select.sound_detection").state == "high"
+
+    assert state(hass, "switch.temperature_detection").state == "off"
+    assert state(hass, "number.maximum_temperature").state == "29"
+    await call(hass, "switch", "turn_on", "temperature_detection")
+    await call(hass, "number", "set_value", "minimum_temperature", value=20)
+    assert state(hass, "switch.temperature_detection").state == "on"
+    assert state(hass, "number.maximum_temperature").state == "29"
+    assert state(hass, "number.minimum_temperature").state == "20"
+
+    with pytest.raises(HomeAssistantError, match="parent viewer"):
+        await call(hass, "select", "select_option", "video_quality", option="1080p")
+    assert state(hass, "select.video_quality").state == "720p"
+    await call(hass, "select", "select_option", "video_quality", option="480p")
+    assert state(hass, "select.video_quality").state == "480p"
 
 
 async def test_ptz(hass, entry, sent):

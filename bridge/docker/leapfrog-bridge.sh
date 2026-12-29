@@ -12,6 +12,9 @@ camera=${1:?missing camera number}
 [[ $camera =~ ^[1-9][0-9]*$ ]] || exit 2
 DISABLE_AUDIO=${LEAPFROG_DISABLE_AUDIO:-0}
 
+# The camera controls stop this process to apply a new video quality.
+echo $$ > "/tmp/leapfrog-stream-$camera.pid"
+
 # The native process resolves the license path inside the chroot.
 LICENSE_FILE=${LEAPFROG_LICENSE_KEY_FILE:-/data/local/tmp/LICENSE_KEY.txt}
 
@@ -80,7 +83,7 @@ if [ "${LEAPFROG_OVERLAY:-0}" = "1" ]; then
         -fps_mode passthrough -enc_time_base 1:90000
         -c:v libx264 -preset ultrafast -tune zerolatency -threads 1 -g 10
         -x264-params "cabac=1:deblock=0,0"
-        -crf 21 -maxrate 2M -bufsize 2M
+        -crf 21 -maxrate 4M -bufsize 4M
     )
 fi
 

@@ -20,6 +20,7 @@ import logging
 import os
 import signal
 import sys
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -31,6 +32,10 @@ import leapfrog_protocol as protocol
 _LOGGER = logging.getLogger("leapfrog-control")
 
 NATIVE_COMMAND = ("chroot", "/chroot", "/data/local/tmp/leapfrog_native")
+# Written by leapfrog-bridge.sh.
+STREAM_PID_FILE = "/tmp/leapfrog-stream-{}.pid"
+# Seconds. go2rtc takes a minute to notice a stream that stops while it starts.
+STREAM_START_TIME = 20.0
 RESPONSE_TIMEOUT = 2.0
 ATTEMPTS = 3
 READY_TIMEOUT = 90.0
@@ -44,6 +49,10 @@ RETRY_MIN, RETRY_MAX = 5.0, 120.0
 
 class Offline(Exception):
     """The camera has no control session or didn't answer."""
+
+
+class Refused(Exception):
+    """The camera won't make a change."""
 
 
 class Camera:
@@ -60,6 +69,7 @@ class Camera:
         self._changed: asyncio.Queue[int] = asyncio.Queue()
         self._lock = asyncio.Lock()
         self._last_light = (protocol.LIGHT_PRESETS["white"], (0, 0, 0))
+        self._stream_restart: asyncio.TimerHandle | None = None
         self._move: asyncio.Task[None] | None = None
         self._move_control = 0
         self._move_started = self._move_ends = 0.0
@@ -191,7 +201,7 @@ class Camera:
             raise Offline from err
 
     async def _attempt(self, code: int, payload: bytes) -> bytes:
-        waiter = self._waiters[code + 1] = asyncio.get_running_loop().create_future()
+        waiter = self._waiters[protocol.response(code)] = asyncio.get_running_loop().create_future()
         try:
             self._send(code, payload)
             async with asyncio.timeout(RESPONSE_TIMEOUT):
@@ -201,7 +211,7 @@ class Camera:
                 raise Offline from None
             raise
         finally:
-            self._waiters.pop(code + 1, None)
+            self._waiters.pop(protocol.response(code), None)
 
     async def refresh(self, *codes: int) -> None:
         for code in codes:
@@ -230,7 +240,7 @@ class Camera:
 
     async def _set_params(self, **changes: int) -> None:
         async with self._lock:
-            current = await self._request(protocol.GET_PARAMS, protocol.STATE_REQUESTS[protocol.GET_PARAMS])
+            current = await self._read(protocol.GET_PARAMS)
             await self._request(protocol.SET_PARAMS, protocol.params(current, **changes))
         await self.refresh(protocol.GET_PARAMS)
 
@@ -279,6 +289,77 @@ class Camera:
 
     async def park(self, parked: bool) -> None:
         await self._apply(protocol.SET_PARKING, protocol.parking(parked), protocol.GET_PARKING)
+
+    async def sleep_profile(self, on: bool) -> None:
+        """Start or stop the camera's own mix of light and sound for sleep."""
+        await self._apply(protocol.SET_SLEEP_PROFILE, protocol.sleep_profile(on), protocol.GET_SLEEP_PROFILE)
+        await self.refresh(protocol.GET_PARAMS, protocol.GET_LIGHT, protocol.GET_BRIGHTNESS)
+
+    async def leds(self, on: bool) -> None:
+        await self._apply(protocol.SET_LEDS, protocol.leds(on), protocol.GET_LEDS)
+
+    async def motion_detection(self, level: str) -> None:
+        await self._change_motion(level=level)
+
+    async def motion_recording(self, on: bool) -> None:
+        await self._change_motion(recording=on)
+
+    async def _change_motion(self, **changes: Any) -> None:
+        async with self._lock:
+            current = await self._read(protocol.GET_MOTION_DETECTION)
+            await self._request(protocol.SET_MOTION_DETECTION, protocol.motion_detection(current, **changes))
+        await self.refresh(protocol.GET_MOTION_DETECTION)
+
+    async def sound_detection(self, level: str) -> None:
+        async with self._lock:
+            if level != "off":
+                await self._request(protocol.SET_SOUND_SENSITIVITY, protocol.sound_sensitivity(level))
+            current = await self._read(protocol.GET_SOUND_DETECTION)
+            await self._request(
+                protocol.SET_SOUND_DETECTION, protocol.sound_detection(current, level != "off")
+            )
+        await self.refresh(protocol.GET_SOUND_DETECTION, protocol.GET_SOUND_SENSITIVITY)
+
+    async def temperature_alert(
+        self, on: bool | None = None, maximum: int | None = None, minimum: int | None = None
+    ) -> None:
+        async with self._lock:
+            current = await self._read(protocol.GET_TEMPERATURE_ALERT)
+            payload = protocol.temperature_alert(current, on=on, maximum=maximum, minimum=minimum)
+            limits = protocol.parse(protocol.response(protocol.GET_TEMPERATURE_ALERT), payload)
+            if limits["temperature_minimum"] >= limits["temperature_maximum"]:
+                raise Refused("the minimum temperature must be below the maximum")
+            await self._request(protocol.SET_TEMPERATURE_ALERT, payload)
+        await self.refresh(protocol.GET_TEMPERATURE_ALERT)
+
+    async def video_quality(self, quality: str) -> None:
+        async with self._lock:
+            answer = await self._request(protocol.SET_VIDEO_QUALITY, protocol.video_quality(quality))
+        if any(answer[:4]):
+            raise Refused(
+                "the camera refused. It can't change quality while it streams to the parent viewer, "
+                "so turn the parent viewer off and try again"
+            )
+        await self.refresh(protocol.GET_VIDEO_QUALITY)
+        self._restart_stream()
+
+    def _restart_stream(self) -> None:
+        """Stop the video, which go2rtc starts again. A running stream keeps its old quality."""
+        if self._stream_restart:
+            self._stream_restart.cancel()
+        with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+            with open(STREAM_PID_FILE.format(self.number)) as file:
+                pid = int(file.read())
+                started = os.fstat(file.fileno()).st_mtime
+            wait = started + STREAM_START_TIME - time.time()
+            if wait > 0:
+                self._stream_restart = asyncio.get_running_loop().call_later(wait, self._restart_stream)
+            else:
+                os.kill(pid, signal.SIGTERM)
+
+    async def _read(self, code: int) -> bytes:
+        """Return a setting. Callers hold the lock."""
+        return await self._request(code, protocol.STATE_REQUESTS[code])
 
     @property
     def moving(self) -> bool:
@@ -339,6 +420,9 @@ def _integer(low: int, high: int) -> Callable[[Any], bool]:
     return lambda value: type(value) is int and low <= value <= high
 
 
+_is_temperature = _integer(protocol.TEMPERATURE_MIN, protocol.TEMPERATURE_MAX)
+
+
 def _is_bool(value: Any) -> bool:
     return isinstance(value, bool)
 
@@ -362,6 +446,17 @@ COMMANDS: dict[str, tuple[Callable[..., Awaitable[None]], dict[str, Any], dict[s
     "light_auto_brightness": (Camera.light_auto_brightness, {"on": _is_bool}, {}),
     "light_timer": (Camera.light_timer, {"seconds": _one_of(*protocol.TIMERS)}, {}),
     "park": (Camera.park, {"parked": _is_bool}, {}),
+    "sleep_profile": (Camera.sleep_profile, {"on": _is_bool}, {}),
+    "leds": (Camera.leds, {"on": _is_bool}, {}),
+    "motion_detection": (Camera.motion_detection, {"level": _one_of(*protocol.MOTION_LEVELS)}, {}),
+    "motion_recording": (Camera.motion_recording, {"on": _is_bool}, {}),
+    "sound_detection": (Camera.sound_detection, {"level": _one_of("off", *protocol.SOUND_LEVELS)}, {}),
+    "temperature_alert": (
+        Camera.temperature_alert,
+        {},
+        {"on": _is_bool, "maximum": _is_temperature, "minimum": _is_temperature},
+    ),
+    "video_quality": (Camera.video_quality, {"quality": _one_of(*protocol.VIDEO_QUALITIES)}, {}),
     "move": (Camera.move, {"direction": _one_of(*protocol.DIRECTIONS)}, {"hold": _is_bool}),
     "stop_moving": (Camera.stop_moving, {}, {}),
 }
@@ -460,6 +555,8 @@ class Server:
             await method(camera, **arguments)
         except Offline:
             raise web.HTTPGatewayTimeout(text="camera did not answer") from None
+        except Refused as err:
+            raise web.HTTPConflict(text=str(err)) from None
         return web.json_response(camera.as_dict())
 
 
