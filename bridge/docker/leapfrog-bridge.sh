@@ -58,7 +58,7 @@ export LEAPFROG_AUDIO_FIFO="$pipe_base.audio"
 chroot "$ROOTFS" "$BRIDGE" > "$ROOTFS$pipe_base.video" &
 bridge_pid=$!
 
-# Transcode 8 kHz mono G.711 (A-law by default) to AAC for MPEG-TS.
+# Transcode 8 kHz mono G.711 (A-law by default) to AAC.
 AUDIO_CODEC=${LEAPFROG_AUDIO_CODEC:-alaw}
 
 # Audio encoder: ffmpeg holds each picture until the audio beside it is
@@ -71,6 +71,10 @@ AUDIO_CODEC=${LEAPFROG_AUDIO_CODEC:-alaw}
 # 15. A wrong rate drifts from real time and breaks recorders' timelines.
 # Use wallclock timestamps on both inputs or neither. -copyts keeps them on the
 # same clock and aresample absorbs jitter and gaps in the audio.
+#
+# Send NUT to go2rtc, not MPEG-TS. go2rtc cuts MPEG-TS timestamps to 32 bits
+# before converting them to the audio clock, so every 13.3 hours the audio
+# jumped 11.6 hours ahead of the video and recorders couldn't play it back.
 #
 # Drawing the overlay needs the video to be re-encoded. The size and position
 # follow the height of the picture, and TZ sets the time zone. The camera
@@ -95,6 +99,7 @@ if [ "${LEAPFROG_OVERLAY:-0}" = "1" ]; then
         -c:v libx264 -preset ultrafast -tune zerolatency -threads 1 -g 10
         -x264-params "cabac=1:deblock=0,0"
         -crf 21 -maxrate 4M -bufsize 4M
+        -bsf:v dump_extra=freq=keyframe
     )
 fi
 
@@ -112,8 +117,7 @@ ffmpeg -nostdin -hide_banner -loglevel warning \
     -af aresample=async=1000 \
     -c:a aac -b:a 48k -ar 48000 -ac 1 -cutoff 4000 \
     -max_delay 0 -flush_packets 1 \
-    -f mpegts -muxdelay 0 -muxpreload 0 \
-    -mpegts_flags +resend_headers \
+    -f nut -write_index 0 \
     pipe:1 &
 ffmpeg_pid=$!
 wait -n "$bridge_pid" "$ffmpeg_pid"
